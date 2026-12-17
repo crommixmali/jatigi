@@ -51,3 +51,48 @@ func TestInTenantNeedsTenant(t *testing.T) {
 		t.Fatalf("err = %v, want ErrInvalidID", err)
 	}
 }
+
+func TestSplitStatements(t *testing.T) {
+	script := `-- header comment; not a statement
+CREATE TABLE a (x text DEFAULT 'semi;colon', "we;ird" int);
+/* block; comment */
+CREATE FUNCTION f() RETURNS int LANGUAGE sql AS $$ SELECT 1; $$;
+CREATE FUNCTION g() RETURNS text LANGUAGE sql AS $body$ SELECT 'it''s; fine' $body$;
+SELECT 'trailing'   -- no semicolon
+`
+	got := splitStatements(script)
+	want := []string{
+		"-- header comment; not a statement\nCREATE TABLE a (x text DEFAULT 'semi;colon', \"we;ird\" int)",
+		"/* block; comment */\nCREATE FUNCTION f() RETURNS int LANGUAGE sql AS $$ SELECT 1; $$",
+		"CREATE FUNCTION g() RETURNS text LANGUAGE sql AS $body$ SELECT 'it''s; fine' $body$",
+		"SELECT 'trailing'   -- no semicolon",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d statements: %q", len(got), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("statement %d:\n got %q\nwant %q", i, got[i], want[i])
+		}
+	}
+	if n := len(splitStatements("-- only a comment\n;\n  ;")); n != 0 {
+		t.Errorf("comment-only script gave %d statements", n)
+	}
+}
+
+func TestMigrationsHaveNoQuestionMarks(t *testing.T) {
+	// Laravel Go rewrites ? into bind parameters, so migration SQL must not contain one.
+	for _, m := range Migrations() {
+		for _, s := range m.Statements {
+			if strings.Contains(s, "?") {
+				t.Errorf("migration %d contains '?': %s", m.Version, s)
+			}
+		}
+	}
+	stmts, _ := RLSStatements("notes")
+	for _, s := range stmts {
+		if strings.Contains(s, "?") {
+			t.Errorf("RLS statement contains '?': %s", s)
+		}
+	}
+}

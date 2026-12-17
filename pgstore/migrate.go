@@ -18,9 +18,10 @@ var migrationFiles embed.FS
 // migration runner (such as the Laravel Go adapter) wrap Migrations() instead
 // of calling Migrate.
 type Migration struct {
-	Version int    // from the file name: 0001_init.sql -> 1
-	Name    string // "init"
-	SQL     string
+	Version    int      // from the file name: 0001_init.sql -> 1
+	Name       string   // "init"
+	SQL        string   // the whole script
+	Statements []string // SQL split into single statements, for runners that execute one at a time
 }
 
 // Migrations returns Jatigi's schema migrations in order.
@@ -38,7 +39,7 @@ func Migrations() []Migration {
 			panic(fmt.Sprintf("pgstore: bad migration file name %q", e.Name()))
 		}
 		body, _ := migrationFiles.ReadFile("migrations/" + e.Name())
-		out = append(out, Migration{Version: v, Name: name, SQL: string(body)})
+		out = append(out, Migration{Version: v, Name: name, SQL: string(body), Statements: splitStatements(string(body))})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Version < out[j].Version })
 	return out
@@ -76,8 +77,10 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 		if done {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, m.SQL); err != nil {
-			return fmt.Errorf("pgstore: migration %04d_%s: %w", m.Version, m.Name, err)
+		for _, stmt := range m.Statements {
+			if _, err := tx.ExecContext(ctx, stmt); err != nil {
+				return fmt.Errorf("pgstore: migration %04d_%s: %w", m.Version, m.Name, err)
+			}
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO jatigi_schema_migrations (version, name) VALUES ($1, $2)`, m.Version, m.Name,

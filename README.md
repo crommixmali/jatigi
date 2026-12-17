@@ -4,7 +4,7 @@
 
 Jatigi is a multi-tenancy toolkit for SaaS applications written in Go. It figures out which tenant each request belongs to, keeps tenants' data apart, and (with `jatigi-pro`) enforces what each tenant has paid for.
 
-This repository is the **core**: it depends on the Go standard library only and works with plain `net/http` or any framework built on it. The Laravel Go adapter lives in `jatigi/laravel`.
+This repository is the **core**: it depends on the Go standard library only and works with plain `net/http` or any framework built on it. Using Laravel Go? Start with [`jatigi/laravel`](laravel/README.md).
 
 > Status: early development (v0). APIs will change.
 
@@ -62,7 +62,7 @@ Default responses: unknown or missing tenant → **404** (slugs can't be probed)
 | --- | --- |
 | `github.com/crommixmali/jatigi` (core) | in progress |
 | [`github.com/crommixmali/jatigi/pgstore`](pgstore/README.md) | in progress |
-| `github.com/crommixmali/jatigi/laravel` | planned |
+| [`github.com/crommixmali/jatigi/laravel`](laravel/README.md) (Laravel Go adapter) | in progress |
 | `github.com/crommixmali/jatigi/stripe` | planned |
 | `github.com/crommixmali/jatigi-pro` (commercial: entitlements, seats, usage) | planned |
 

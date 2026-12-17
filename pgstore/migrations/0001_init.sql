@@ -4,7 +4,7 @@
 CREATE TABLE jatigi_tenants (
     id         uuid        PRIMARY KEY,
     slug       text        NOT NULL UNIQUE
-               CHECK (slug ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'),
+               CHECK (slug ~ '^[a-z0-9]$|^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$'),
     name       text        NOT NULL,
     status     text        NOT NULL DEFAULT 'active'
                CHECK (status IN ('active', 'suspended')),
