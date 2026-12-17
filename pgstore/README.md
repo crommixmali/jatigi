@@ -2,7 +2,7 @@
 
 PostgreSQL storage and tenant isolation for [Jatigi](../README.md).
 
-- **Tables:** `jatigi_tenants`, `jatigi_tenant_domains`, `jatigi_members` (forward-only migrations, embedded).
+- **Tables:** `jatigi_tenants`, `jatigi_tenant_domains`, `jatigi_members`, plus billing state for [`jatigi/stripe`](../stripe/README.md) (`jatigi_billing_customers`, `jatigi_subscriptions`, `jatigi_billing_events`). Forward-only migrations, embedded.
 - **`Store`:** implements `jatigi.Store` (lookup by ID, slug or custom domain) plus tenant and membership management.
 - **Row-level security:** `EnableRLS(ctx, db, "projects")` makes a tenant-owned table show and accept only the current tenant's rows. `InTenant` runs your queries scoped to the request's tenant.
 - **Safety check:** `VerifyRole` refuses to run as a superuser or `BYPASSRLS` role, because PostgreSQL silently skips RLS for those.

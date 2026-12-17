@@ -17,6 +17,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
@@ -45,7 +46,7 @@ func setup(t *testing.T) (owner, app *sql.DB) {
 	app = openDB(t, "JATIGI_TEST_APP_DSN")
 
 	for _, q := range []string{
-		`DROP TABLE IF EXISTS notes, jatigi_members, jatigi_tenant_domains, jatigi_tenants, jatigi_schema_migrations CASCADE`,
+		`DROP TABLE IF EXISTS notes, jatigi_billing_events, jatigi_subscriptions, jatigi_billing_customers, jatigi_members, jatigi_tenant_domains, jatigi_tenants, jatigi_schema_migrations CASCADE`,
 		`DROP FUNCTION IF EXISTS jatigi_current_tenant()`,
 	} {
 		mustExec(t, owner, q)
@@ -65,7 +66,7 @@ func setup(t *testing.T) (owner, app *sql.DB) {
 	}
 	appRole := queryString(t, app, `SELECT current_user`)
 	mustExec(t, owner, `GRANT SELECT, INSERT, UPDATE, DELETE
-		ON jatigi_tenants, jatigi_tenant_domains, jatigi_members, notes TO `+appRole)
+		ON jatigi_tenants, jatigi_tenant_domains, jatigi_members, jatigi_billing_customers, jatigi_subscriptions, jatigi_billing_events, notes TO `+appRole)
 	return owner, app
 }
 
@@ -286,5 +287,52 @@ func TestIntegrationVerifyRole(t *testing.T) {
 		if err := VerifyRole(context.Background(), su); !errors.Is(err, ErrUnsafeRole) {
 			t.Errorf("superuser accepted: %v", err)
 		}
+	}
+}
+
+func TestIntegrationBilling(t *testing.T) {
+	ctx := context.Background()
+	_, app := setup(t)
+	s := New(app)
+	a := newTenant(t, s, "acme")
+
+	if _, err := s.BillingCustomer(ctx, "stripe", a.ID); !errors.Is(err, jatigi.ErrNotFound) {
+		t.Fatalf("no customer yet: %v", err)
+	}
+	s.SetBillingCustomer(ctx, "stripe", a.ID, "cus_1")
+	s.SetBillingCustomer(ctx, "stripe", a.ID, "cus_2") // first link wins
+	if c, err := s.BillingCustomer(ctx, "stripe", a.ID); err != nil || c != "cus_1" {
+		t.Fatalf("BillingCustomer = %q, %v", c, err)
+	}
+	if id, err := s.TenantByCustomer(ctx, "stripe", "cus_1"); err != nil || id != a.ID {
+		t.Fatalf("TenantByCustomer = %q, %v", id, err)
+	}
+
+	end := time.Date(2027, 1, 17, 0, 0, 0, 0, time.UTC)
+	sub := jatigi.Subscription{Provider: "stripe", ID: "sub_1", TenantID: a.ID, CustomerID: "cus_1",
+		Status: "active", PriceID: "price_pro", Quantity: 3, CurrentPeriodEnd: end}
+	if err := s.SaveSubscription(ctx, sub); err != nil {
+		t.Fatal(err)
+	}
+	sub.Status, sub.CancelAtPeriodEnd = "canceled", true
+	if err := s.SaveSubscription(ctx, sub); err != nil { // upsert
+		t.Fatal(err)
+	}
+	subs, err := s.Subscriptions(ctx, "stripe", a.ID)
+	if err != nil || len(subs) != 1 || subs[0].Status != "canceled" || !subs[0].CancelAtPeriodEnd ||
+		subs[0].Quantity != 3 || !subs[0].CurrentPeriodEnd.Equal(end) {
+		t.Fatalf("Subscriptions = %+v, %v", subs, err)
+	}
+
+	if done, _ := s.BillingEventProcessed(ctx, "stripe", "evt_1"); done {
+		t.Fatal("unseen event reported processed")
+	}
+	s.MarkBillingEventProcessed(ctx, "stripe", "evt_1", "customer.subscription.updated")
+	s.MarkBillingEventProcessed(ctx, "stripe", "evt_1", "customer.subscription.updated")
+	if done, _ := s.BillingEventProcessed(ctx, "stripe", "evt_1"); !done {
+		t.Fatal("processed event not recorded")
+	}
+	if n, err := s.PruneBillingEvents(ctx, time.Hour); err != nil || n != 0 {
+		t.Fatalf("prune of fresh events removed %d, %v", n, err)
 	}
 }

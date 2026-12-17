@@ -63,7 +63,7 @@ Default responses: unknown or missing tenant → **404** (slugs can't be probed)
 | `github.com/crommixmali/jatigi` (core) | in progress |
 | [`github.com/crommixmali/jatigi/pgstore`](pgstore/README.md) | in progress |
 | [`github.com/crommixmali/jatigi/laravel`](laravel/README.md) (Laravel Go adapter) | in progress |
-| `github.com/crommixmali/jatigi/stripe` | planned |
+| [`github.com/crommixmali/jatigi/stripe`](stripe/README.md) (Checkout, Customer Portal, webhooks → plan) | in progress |
 | `github.com/crommixmali/jatigi-pro` (commercial: entitlements, seats, usage) | planned |
 
 ## License
