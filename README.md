@@ -54,14 +54,14 @@ Default responses: unknown or missing tenant → **404** (slugs can't be probed)
 
 - Resolving a tenant identifies it; it does **not** authorize the user. Always check that the signed-in user is a `Member` of the tenant.
 - `Header` trusts the client. Use it only where callers are authenticated separately.
-- Database isolation (PostgreSQL row-level security) comes with `jatigi/pgstore`.
+- Database isolation (PostgreSQL row-level security) comes with [`jatigi/pgstore`](pgstore/README.md).
 
 ## Modules
 
 | Module | Status |
 | --- | --- |
 | `github.com/crommixmali/jatigi` (core) | in progress |
-| `github.com/crommixmali/jatigi/pgstore` | planned |
+| [`github.com/crommixmali/jatigi/pgstore`](pgstore/README.md) | in progress |
 | `github.com/crommixmali/jatigi/laravel` | planned |
 | `github.com/crommixmali/jatigi/stripe` | planned |
 | `github.com/crommixmali/jatigi-pro` (commercial: entitlements, seats, usage) | planned |
